@@ -22,11 +22,6 @@ function Sidebar() {
       path: "/dashboard",
     },
     {
-      name: "Identity Registration",
-      icon: <FaIdCard />,
-      path: "/register",
-    },
-    {
       name: "Credentials",
       icon: <FaFileAlt />,
       path: "/credentials",
