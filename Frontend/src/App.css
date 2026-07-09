@@ -620,3 +620,38 @@ border-collapse:collapse;
 padding:15px;
 border-top:1px solid #eee;
 }
+
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  color: #6c3cf0;
+  padding: 4px;
+}
+
+.icon-btn:hover {
+  color: #4d24d1;
+}
+
+.rejected {
+  background: #ffe5e5;
+  color: #d32f2f;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-block;
+}
+
+.right-panel select {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+  background: white;
+}
