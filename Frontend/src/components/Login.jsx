@@ -42,14 +42,14 @@ function Login() {
 
     // Navigate according to selected role
     if (role === "user") {
-      navigate("/dashboard");
-    } else if (role === "issuer") {
-      navigate("/issuer-dashboard");
-    } else if (role === "verifier") {
-      navigate("/verifier-dashboard");
-    } else if (role === "admin") {
-      navigate("/admin-dashboard");
-    }
+  navigate("/dashboard");
+} else if (role === "issuer") {
+  navigate("/issuer-dashboard");
+} else if (role === "verifier") {
+  navigate("/verifier-dashboard");
+} else if (role === "admin") {
+  navigate("/admin-dashboard");
+}
   };
 
   return (

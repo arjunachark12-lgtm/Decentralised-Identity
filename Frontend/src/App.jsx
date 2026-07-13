@@ -7,6 +7,8 @@ import DashboardPage from "./pages/DashboardPage";
 import CredentialPage from "./pages/CredentialPage";
 import VerificationPage from "./pages/VerificationPage";
 import ProfilePage from "./pages/ProfilePage";
+import IssuerDashboard from "./pages/IssuerDashboard";
+import VerifierDashboard from "./pages/VerifierDashboard";
 
 function App() {
   return (
@@ -18,6 +20,8 @@ function App() {
         <Route path="/credentials" element={<CredentialPage />} />
         <Route path="/verification" element={<VerificationPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/issuer-dashboard" element={<IssuerDashboard />} />
+        <Route path="/verifier-dashboard" element={<VerifierDashboard />} />
       </Routes>
     </BrowserRouter>
   );
