@@ -1,68 +1,149 @@
 # Decentralized Identity System
 
-This repository contains the smart contracts and deployment modules for the Decentralized Identity System. It is built using **Hardhat v3**, **Solidity**, and **TypeScript**, with deployment orchestrated via **Hardhat Ignition**.
+A blockchain-based Decentralized Identity (DID) platform built on **Ethereum**, **Solidity**, and **Hardhat**. The system enables decentralized identity registration, DID management, and verifiable credential issuance while providing a modular architecture for future Zero-Knowledge Proof (ZKP) integration.
 
-## Project Overview
+---
 
-The project consists of three core contracts that make up the identity ecosystem:
-1. `IdentityRegistry`: Core registry managing identities and roles.
-2. `DIDRegistry`: Manages Decentralized Identifiers (DIDs) linked to identities.
-3. `CredentialManager`: Handles the issuance and verification of verifiable credentials.
+## ✨ Features
 
-## Repository Structure
+- Decentralized Identity Registration
+- Ethereum DID Management
+- Verifiable Credential Issuance
+- Role-Based Access Control (RBAC)
+- Hardhat Ignition Deployment
+- Ethereum Sepolia Testnet Support
+- IPFS-ready Architecture
+- Future Circom + Groth16 Integration
 
-- `contracts/`: Core Solidity smart contracts.
-- `interfaces/`: Solidity interfaces.
-- `ignition/modules/`: Hardhat Ignition deployment modules.
-- `ignition/parameters.json`: Configuration overrides for deployment (e.g., multisig admins).
-- `scripts/`: Utility and interaction scripts.
-- `test/`: Mocha/Chai test suite for smart contracts.
+---
 
-## Installation
+## 🏗 Architecture
 
-Clone the repository and install the dependencies:
+The blockchain layer consists of three primary smart contracts:
+
+### IdentityRegistry.sol
+- Identity registration
+- Identity lifecycle management
+- RBAC implementation
+- Identity status management
+
+### DIDRegistry.sol
+- DID creation
+- DID document management
+- Controller management
+- DID resolution
+
+### CredentialManager.sol
+- Credential issuance
+- Credential revocation
+- Credential verification
+- Credential metadata management
+
+---
+
+## 📁 Project Structure
+
+```text
+blockchain/
+│
+├── contracts/
+│   ├── IdentityRegistry.sol
+│   ├── DIDRegistry.sol
+│   ├── CredentialManager.sol
+│   └── interfaces/
+│
+├── ignition/
+│   └── modules/
+│
+├── scripts/
+├── test/
+├── docs/
+│
+├── hardhat.config.ts
+├── package.json
+└── README.md
+```
+
+---
+
+## 🚀 Quick Start
+
+Install dependencies
 
 ```bash
 npm install
 ```
 
-## Environment Variables
+Compile contracts
 
-This project uses `.env` to manage sensitive configuration values. 
+```bash
+npx hardhat compile
+```
 
-Create a `.env` file by copying the provided example:
+Deploy to Sepolia
+
+```bash
+npx hardhat ignition deploy ignition/modules/IdentitySystem.ts --network sepolia
+```
+
+Run tests
+
+```bash
+npx hardhat test
+```
+
+---
+
+## 🔐 Environment Variables
+
+Create a `.env` file from the template.
+
 ```bash
 cp .env.example .env
 ```
 
-Your `.env` should contain the following:
-- `PRIVATE_KEY`: Your deployment wallet's private key (without `0x`).
-- `ALCHEMY_API_URL`: Your full Alchemy RPC URL (e.g., `https://eth-sepolia.g.alchemy.com/v2/YOUR_API_KEY`).
-- `ETHERSCAN_API_KEY`: Your Etherscan API key for contract verification.
+Required variables
 
-**⚠️ WARNING: NEVER commit your `.env` file or expose your private keys!**
-
-## Deployment Steps
-
-For comprehensive deployment instructions, please see [DEPLOYMENT.md](./DEPLOYMENT.md).
-
-### Quick Start (Sepolia Testnet)
-
-1. Ensure `.env` is configured and your wallet has Sepolia ETH.
-2. Compile the contracts:
-   ```bash
-   npx hardhat compile
-   ```
-3. Deploy using Hardhat Ignition:
-   ```bash
-   npx hardhat ignition deploy ignition/modules/IdentitySystem.ts --network sepolia
-   ```
-
-The Ignition module is configured to automatically use your deployment wallet as the `initialAdmin` for the system.
-
-## Testing
-
-To run the complete test suite:
-```bash
-npx hardhat test
+```text
+PRIVATE_KEY=
+ALCHEMY_API_URL=
+ETHERSCAN_API_KEY=
 ```
+
+> Never commit your `.env` file or private keys.
+
+---
+
+## 📖 Documentation
+
+- Deployment Guide → `DEPLOYMENT.md`
+- Architecture Documentation → `docs/`
+- Smart Contract Documentation → `contracts/`
+
+---
+
+## 🛣 Roadmap
+
+- ✅ Identity Registry
+- ✅ DID Registry
+- ✅ Credential Manager
+- ✅ Sepolia Deployment
+- 🔄 Pinata/IPFS Integration
+- 🔄 ZKP Verifier Contract
+- 🔄 Circom + Groth16 Integration
+- 🔄 Frontend Integration
+- 🔄 Production Deployment
+
+---
+
+## 👥 Contributors
+
+- **Satyam Krishna** — Smart Contracts, Blockchain Architecture, Deployment
+- **Rohan** — Smart Contract Refinement, IPFS Integration
+- **Jitaditya** — IPFS Integration, Frontend Support
+
+---
+
+## License
+
+This project is developed for academic research and educational purposes.
