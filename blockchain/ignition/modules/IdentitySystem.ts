@@ -14,11 +14,15 @@
  *   • CREDENTIAL_ADMIN_ROLE → deployer (already granted by CredentialManager constructor)
  *
  * Usage:
- *   # Local hardhat node
+ *   # Local hardhat node (initialAdmin = first Hardhat test account)
  *   npx hardhat ignition deploy ignition/modules/IdentitySystem.ts
  *
- *   # Sepolia testnet
- *   npx hardhat ignition deploy ignition/modules/IdentitySystem.ts --network sepolia
+ *   # Sepolia testnet (initialAdmin = deployer wallet from PRIVATE_KEY in .env)
+ *   npx hardhat ignition deploy ./ignition/modules/IdentitySystem.ts --network sepolia
+ *
+ *   # Override admin (e.g. multisig) without editing this file:
+ *   npx hardhat ignition deploy ./ignition/modules/IdentitySystem.ts --network sepolia \
+ *     --parameters ./ignition/parameters.json
  *
  * The module returns all three contract instances so other modules can compose on top.
  */
@@ -29,17 +33,19 @@ const IdentitySystemModule = buildModule("IdentitySystemModule", (m) => {
 
   // ── Parameter: initialAdmin ──────────────────────────────────────────────
   //
-  // In production, pass a multisig address:
-  //   npx hardhat ignition deploy ... --parameters '{"initialAdmin":"0xYOUR_MULTISIG"}'
+  // Defaults to the deployer account (account index 0), which is the wallet
+  // derived from PRIVATE_KEY in your .env file on live networks, or the first
+  // Hardhat test account on local nodes.
   //
-  // Defaults to address(0) which will cause the constructor to revert with
-  // ZeroAddress() — this forces you to explicitly provide a valid admin.
-  // During local testing, Hardhat Ignition uses the first signer automatically,
-  // so the default is safe for `npx hardhat ignition deploy` without flags.
-  const initialAdmin = m.getParameter<string>(
-    "initialAdmin",
-    "0x0000000000000000000000000000000000000000"
-  );
+  // No manual parameter passing required for standard deployments.
+  //
+  // To override (e.g. production multisig):
+  //   1. Update ignition/parameters.json with the multisig address
+  //   2. Pass:  --parameters ./ignition/parameters.json
+  //
+  // m.getAccount(0) resolves at deployment time — no secrets in any file.
+  const deployerAccount = m.getAccount(0);
+  const initialAdmin = m.getParameter<string>("initialAdmin", deployerAccount as unknown as string);
 
   // ── Step 1: IdentityRegistry ────────────────────────────────────────────
   const identityRegistry = m.contract("IdentityRegistry", [initialAdmin], {
