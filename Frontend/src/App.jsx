@@ -9,6 +9,8 @@ import VerificationPage from "./pages/VerificationPage";
 import ProfilePage from "./pages/ProfilePage";
 import IssuerDashboard from "./pages/IssuerDashboard";
 import VerifierDashboard from "./pages/VerifierDashboard";
+import AdminDashboard from "./pages/AdminDashboard";
+
 
 function App() {
   return (
@@ -22,6 +24,7 @@ function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/issuer-dashboard" element={<IssuerDashboard />} />
         <Route path="/verifier-dashboard" element={<VerifierDashboard />} />
+        <Route path="/admin-dashboard" element={<AdminDashboard />} />
       </Routes>
     </BrowserRouter>
   );
