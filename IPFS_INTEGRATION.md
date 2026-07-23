@@ -1,89 +1,199 @@
 # IPFS / Pinata Integration
 
-This document outlines the IPFS and Pinata integration layer for the Decentralized Identity System. We use IPFS to store verifiable credential documents and schemas off-chain, ensuring the blockchain only stores reference hashes (CIDs).
+The Decentralized Identity System uses [Pinata](https://pinata.cloud) to store
+Verifiable Credential documents on IPFS. Only the `keccak256` hash of the IPFS CID
+is written to the blockchain — the document itself stays off-chain.
 
-## 1. The Upload Flow
+---
 
-1. **User Uploads Document**: A user provides a file (e.g., PDF, image) or a JSON payload containing their Verifiable Credential via the frontend.
-2. **Pinata/IPFS Upload**: The helper (`frontend/src/utils/pinata.js`) constructs a `FormData` request and sends it to the Pinata API using your configured JWT.
-3. **CID Returned**: Pinata pins the file to IPFS and returns the `IpfsHash` (CID).
-4. **On-Chain Transaction**: The frontend passes this `CID` to the `issueCredential` function in `CredentialManager.sol`.
-5. **Smart Contract Storage**: The `CredentialManager` hashes the `credentialCid` string (using `keccak256`) and stores only the resulting hash on-chain, saving gas and ensuring the actual document remains off-chain.
+## Upload Flow
 
-## 2. Environment Variables
-
-To make this work, you must add the following to your local `.env` files. **Never commit your `.env` files with real secrets.**
-
-### Frontend (`frontend/.env`)
-For Vite (React), variables must be prefixed with `VITE_`:
-```env
-VITE_PINATA_JWT=eyJhbGciOiJIUzI1NiIsInR5...
-VITE_PINATA_GATEWAY_URL=turquoise-fashionable-muskox-524.mypinata.cloud
+```
+User / Script
+     │
+     │  JSON credential payload
+     ▼
+ipfs-helper.ts  ──►  Pinata API  ──►  IPFS
+                                       │
+                               CID returned (e.g. QmXxx...)
+                                       │
+                    keccak256(CID) ◄───┘
+                         │
+                         ▼
+          CredentialManager.issueCredential(
+              subject, schemaHash, cid, expiresAt
+          )
+                         │
+                         ▼
+              On-chain: stores keccak256(cid)
+              (raw document never touches the chain)
 ```
 
-### Backend (`blockchain/.env`)
-For Hardhat scripts (if you run Node.js upload scripts):
+---
+
+## Environment Variables
+
+Copy `.env.example` to `.env` and fill in your values.
+**Never commit `.env`.**
+
 ```env
-PINATA_JWT=eyJhbGciOiJIUzI1NiIsInR5...
-PINATA_GATEWAY_URL=turquoise-fashionable-muskox-524.mypinata.cloud
+PRIVATE_KEY=               # Deployer wallet private key
+ALCHEMY_API_URL=           # Alchemy Sepolia RPC URL
+ETHERSCAN_API_KEY=         # For contract verification (optional for IPFS)
+PINATA_JWT=                # JWT from app.pinata.cloud → API Keys
+PINATA_GATEWAY_URL=        # Dedicated gateway hostname, e.g. xxx.mypinata.cloud
+USE_PINATA=true            # Set to true; false falls back to mock CID (offline)
 ```
 
-*Note: The `pinata.js` helper is designed to work in both environments and will automatically check `import.meta.env` first, followed by `process.env`.*
+### Getting a Pinata JWT
 
-## 3. How to Use the Helper
+1. Go to [app.pinata.cloud/developers/api-keys](https://app.pinata.cloud/developers/api-keys)
+2. Create a new key → enable **Admin** scope (or at minimum `pinJSONToIPFS`)
+3. Copy the JWT into `PINATA_JWT=`
 
-The reusable IPFS helper is located at `frontend/src/utils/pinata.js`.
+---
 
-### Frontend Example (React / Vite)
+## Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `scripts/ipfs-helper.ts` | Core upload helper — `uploadCredential()`, `uploadIdentityDocument()`, `uploadDIDDocument()` |
+| `scripts/check-roles.ts` | Pre-flight check: identity active, DID active, ISSUER\_ROLE held |
+| `scripts/grant-issuer-role.ts` | Grants `ISSUER_ROLE` to the deployer wallet (requires `DEFAULT_ADMIN_ROLE`) |
+| `scripts/test-ipfs-flow.ts` | End-to-end integration test (see below) |
+| `config/deployedAddresses.ts` | Single source of truth for Sepolia contract addresses |
+
+---
+
+## How to Run the End-to-End Test
+
+### Step 1 — Pre-flight check
+
+```bash
+npx hardhat run scripts/check-roles.ts --network sepolia
+```
+
+Expected output:
+
+```
+  Identity Active           ✓  YES
+  DID Active                ✓  YES
+  ISSUER_ROLE               ✓  YES
+```
+
+If `ISSUER_ROLE` is missing and your wallet holds `DEFAULT_ADMIN_ROLE`:
+
+```bash
+npx hardhat run scripts/grant-issuer-role.ts --network sepolia
+```
+
+### Step 2 — Run the integration test
+
+```bash
+npx hardhat run scripts/test-ipfs-flow.ts --network sepolia
+```
+
+The script will:
+
+1. Connect to Sepolia via Alchemy
+2. Auto-register identity and DID if not already done
+3. Upload a `UniversityDegree` credential JSON to Pinata
+4. Call `CredentialManager.issueCredential()` with the returned CID
+5. Wait for on-chain confirmation and extract the Credential ID
+6. Read the credential back from the chain and print all fields
+7. Download the document from IPFS (with retry + fallback gateways)
+8. Verify two hashes:
+   - `keccak256(CID)` matches the `credentialHash` stored on-chain
+   - `keccak256(downloadedRawText)` to confirm document content integrity
+
+---
+
+## Gateway Retry Logic
+
+Freshly pinned content can take a few seconds to propagate across IPFS gateways.
+The script handles this with two layers:
+
+1. **2-second propagation wait** before the first fetch attempt
+2. **4-gateway fallback** tried in priority order:
+
+   | Priority | Gateway |
+   |----------|---------|
+   | 1st | Your private Pinata dedicated gateway (`PINATA_GATEWAY_URL`) |
+   | 2nd | Public Pinata gateway (`gateway.pinata.cloud`) |
+   | 3rd | Protocol Labs gateway (`ipfs.io`) |
+   | 4th | Cloudflare IPFS gateway (`cloudflare-ipfs.com`) |
+
+3. **5 retries per gateway** with 2-second intervals
+
+If all gateways fail, the script prints a warning but does **not** fail the
+blockchain portion — the CID is still safely stored on-chain.
+
+---
+
+## How the Hash Is Stored On-Chain
+
+`CredentialManager.sol` stores:
+
+```solidity
+credentialHash = keccak256(abi.encodePacked(credentialCid))
+```
+
+Off-chain equivalent (ethers.js):
+
+```typescript
+const credentialHash = ethers.keccak256(ethers.toUtf8Bytes(cid));
+```
+
+To verify a downloaded document:
+
+```typescript
+// 1. Hash the CID string — must match credential.credentialHash
+const cidHash = ethers.keccak256(ethers.toUtf8Bytes(cid));
+
+// 2. Hash the raw downloaded text — proves content is unchanged
+const contentHash = ethers.keccak256(ethers.toUtf8Bytes(rawDownloadedText));
+```
+
+---
+
+## Frontend Integration (React / ethers.js)
+
+The frontend Pinata helper is at `frontend/src/utils/pinata.js`.
+
 ```javascript
 import { uploadFileToIPFS, uploadJSONToIPFS } from '../utils/pinata';
 
-// 1. Uploading a File (e.g. from an <input type="file" />)
-async function handleFileUpload(file) {
-  const result = await uploadFileToIPFS(file, { name: 'MyPassport.pdf' });
-  if (result.success) {
-    console.log("Uploaded! CID:", result.cid);
-    console.log("Gateway URL:", result.url);
-    return result.cid;
-  }
-}
+// Upload a credential JSON
+const result = await uploadJSONToIPFS(vcObject, { name: 'credential.json' });
 
-// 2. Uploading a JSON Document (Verifiable Credential)
-async function handleJSONUpload(vcObject) {
-  const result = await uploadJSONToIPFS(vcObject, { name: 'credential.json' });
-  if (result.success) {
-    console.log("JSON Uploaded! CID:", result.cid);
-    return result.cid;
-  }
-}
-```
-
-## 4. Integration with `CredentialManager`
-
-Once you have the `CID` from the upload helper, you can pass it directly to the blockchain via `ethers.js`.
-
-```javascript
-import { ethers } from 'ethers';
-// Assuming `contract` is your connected CredentialManager instance
-// and `cid` is the result from uploadFileToIPFS()
-
-async function issue(subjectAddress, schemaHash, cid, expiresAt) {
-  // The contract expects `credentialCid` as a string.
-  // It will internally hash it and store it to save space!
-  const tx = await contract.issueCredential(
-    subjectAddress, 
-    schemaHash, 
-    cid,        // Pass the CID string here
+if (result.success) {
+  // Pass the raw CID string to the contract
+  const tx = await credentialManager.issueCredential(
+    subjectAddress,
+    schemaHash,
+    result.cid,   // CredentialManager hashes this internally
     expiresAt
   );
-  
   await tx.wait();
-  console.log("Credential issued successfully!");
 }
 ```
 
-## 5. Warnings and Follow-up Tasks
+Frontend env vars (Vite — must be prefixed with `VITE_`):
 
-* **Gateway Privacy:** The Pinata Gateway URL is public by default unless you configure gateway access controls on Pinata. Since identity documents are sensitive, ensure credentials are encrypted *before* uploading them to IPFS, or restrict the Pinata gateway.
-* **CORS Configuration:** If uploading directly from the frontend React app, ensure your Pinata API keys allow requests from your local dev server (`localhost:5173`) and production domain.
-* **Large Files:** The `FormData` implementation supports large files, but for extremely large files, consider showing an upload progress bar in the UI in the future (this requires moving from `fetch` to `XMLHttpRequest` or `axios`).
+```env
+VITE_PINATA_JWT=
+VITE_PINATA_GATEWAY_URL=
+```
+
+---
+
+## Verified Sepolia Test Run
+
+| Field | Value |
+|-------|-------|
+| CID | `QmbqxE3ULrVM2Yz5G7m7otPVo1PZnGVLPqoHtSx884vWfn` |
+| Credential ID | `0x5ddabf3c...ccd3087` |
+| Tx Hash | `0x2bed9e2b...c1729` |
+| Block | `11332099` |
+| Gas Used | `165,298` |
+| Network | Ethereum Sepolia (chainId 11155111) |
