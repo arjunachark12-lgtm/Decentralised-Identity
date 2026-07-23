@@ -55,12 +55,18 @@ blockchain/
 ├── ignition/
 │   └── modules/
 │
-├── scripts/
-├── test/
-├── docs/
+├── config/
+│   └── deployedAddresses.ts   ← Sepolia contract addresses
 │
+├── scripts/
+│   ├── ipfs-helper.ts         ← Pinata upload helper
+│   ├── test-ipfs-flow.ts      ← end-to-end IPFS + blockchain test
+│   ├── check-roles.ts         ← pre-flight role/identity check
+│   └── grant-issuer-role.ts   ← one-shot ISSUER_ROLE grant
+│
+├── test/
 ├── hardhat.config.ts
-├── package.json
+├── .env.example
 └── README.md
 ```
 
@@ -108,9 +114,44 @@ Required variables
 PRIVATE_KEY=
 ALCHEMY_API_URL=
 ETHERSCAN_API_KEY=
+
+# Pinata / IPFS (required for IPFS scripts)
+PINATA_JWT=
+PINATA_GATEWAY_URL=
+USE_PINATA=true
 ```
 
 > Never commit your `.env` file or private keys.
+
+---
+
+## 🗂 IPFS Integration Test
+
+The system uses [Pinata](https://pinata.cloud) to pin credential documents to IPFS.
+Only the keccak256 hash of the CID is stored on-chain — the document stays off-chain.
+
+**Pre-conditions**
+
+```bash
+# 1. Check that your wallet has identity, DID, and ISSUER_ROLE
+npx hardhat run scripts/check-roles.ts --network sepolia
+
+# 2. If ISSUER_ROLE is missing, grant it (wallet must hold DEFAULT_ADMIN_ROLE)
+npx hardhat run scripts/grant-issuer-role.ts --network sepolia
+```
+
+**Run the end-to-end test**
+
+```bash
+npx hardhat run scripts/test-ipfs-flow.ts --network sepolia
+```
+
+The script uploads a sample `UniversityDegree` credential JSON to Pinata,
+calls `CredentialManager.issueCredential()` on Sepolia with the returned CID,
+then downloads the document and verifies both hashes (CID hash and content hash)
+against the on-chain record. Uses a 4-gateway retry fallback if propagation is slow.
+
+See [`IPFS_INTEGRATION.md`](../IPFS_INTEGRATION.md) for full details.
 
 ---
 
@@ -128,7 +169,7 @@ ETHERSCAN_API_KEY=
 - ✅ DID Registry
 - ✅ Credential Manager
 - ✅ Sepolia Deployment
-- 🔄 Pinata/IPFS Integration
+- ✅ Pinata/IPFS Integration
 - 🔄 ZKP Verifier Contract
 - 🔄 Circom + Groth16 Integration
 - 🔄 Frontend Integration
