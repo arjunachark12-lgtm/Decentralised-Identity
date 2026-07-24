@@ -5,22 +5,94 @@ import {
   FaFileSignature,
   FaPlusCircle,
   FaUniversity,
+  FaSpinner,
 } from "react-icons/fa";
 
 import WalletCard from "../components/WalletCard";
 import "./dashboard.css";
 import { getContracts, schemaHashFromText, parseDidSubject, normalizeAddress } from "../utils/contracts";
+import { uploadCredential } from "../utils/ipfs";
 
 function IssuerDashboard() {
   const [userDid, setUserDid] = useState("");
   const [credentialType, setCredentialType] = useState("Student ID");
   const [credentialCid, setCredentialCid] = useState("");
+  const [credentialData, setCredentialData] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
+  const [uploadingCredential, setUploadingCredential] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleGenerateCredential = async () => {
+    if (!userDid || !credentialType) {
+      setError("Please enter user DID and select credential type.");
+      return;
+    }
+
+    if (!credentialData) {
+      setError("Please enter credential data (e.g., degree name, university).");
+      return;
+    }
+
+    try {
+      setUploadingCredential(true);
+      setError("");
+
+      const subjectAddress = parseDidSubject(userDid);
+      if (!subjectAddress) {
+        setError("Invalid DID or address format.");
+        return;
+      }
+
+      // Parse credential data from JSON or simple key=value format
+      let parsedData = {};
+      try {
+        parsedData = JSON.parse(credentialData);
+      } catch {
+        // Try simple format: key1=value1,key2=value2
+        credentialData.split(",").forEach((pair) => {
+          const [key, value] = pair.split("=").map((s) => s.trim());
+          if (key && value) {
+            parsedData[key] = value;
+          }
+        });
+      }
+
+      const credPayload = {
+        issuer: "0x8ba1f109551bd432803012645ac136ddd64dba72",
+        subject: subjectAddress,
+        type: credentialType,
+        data: parsedData,
+        issuedAt: Math.floor(Date.now() / 1000),
+        expiresAt: expiresAt
+          ? Math.floor(new Date(expiresAt).getTime() / 1000)
+          : undefined,
+      };
+
+      const { cid, mocked } = await uploadCredential(credPayload);
+      setCredentialCid(cid);
+
+      setStatusMessage(
+        `Credential created and uploaded to IPFS!\nCID: ${cid}${
+          mocked ? " (Mock - for development)" : ""
+        }\n\nNow you can click "Issue Credential" to register it on-chain.`
+      );
+      alert(
+        `Credential created!\nCID: ${cid}${mocked ? " (Mock)" : ""}`
+      );
+    } catch (err) {
+      const errorMsg = err?.message || "Failed to upload credential";
+      setError(errorMsg);
+      setStatusMessage("");
+    } finally {
+      setUploadingCredential(false);
+    }
+  };
 
   const handleIssue = async () => {
     if (!userDid.trim() || !credentialCid.trim()) {
-      alert("Please fill all required fields.");
+      setError("Please fill all required fields and generate credential first.");
+      alert("Please fill all required fields and generate credential first.");
       return;
     }
 
@@ -28,6 +100,7 @@ function IssuerDashboard() {
     const normalizedSubject = normalizeAddress(subjectAddress);
 
     if (!normalizedSubject) {
+      setError("Please enter a valid Ethereum address or did:ethr DID.");
       alert("Please enter a valid Ethereum address or did:ethr DID.");
       return;
     }
@@ -49,14 +122,19 @@ function IssuerDashboard() {
 
       const receipt = await tx.wait();
       setStatusMessage(
-        `Credential issued successfully. Transaction hash: ${receipt.transactionHash}`
+        `✅ Credential issued successfully.\nTransaction: ${receipt.transactionHash}`
       );
+      
+      // Reset form
+      setCredentialCid("");
+      setCredentialData("");
     } catch (error) {
       console.error(error);
-      setStatusMessage(
+      const errorMsg =
         error?.message ||
-          "Failed to issue credential. Make sure your wallet has issuer permissions and the subject DID is active."
-      );
+        "Failed to issue credential. Make sure your wallet has issuer permissions and the subject DID is active.";
+      setError(errorMsg);
+      setStatusMessage("");
     }
   };
 
@@ -108,12 +186,26 @@ function IssuerDashboard() {
           <h2>Issue New Credential</h2>
         </div>
 
+        {error && (
+          <div
+            style={{
+              backgroundColor: "#fee",
+              color: "#c00",
+              padding: "12px",
+              borderRadius: "4px",
+              marginBottom: "12px",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
         <div className="form-group">
-          <label>User DID</label>
+          <label>User DID or Address</label>
 
           <input
             type="text"
-            placeholder="did:ethr:0x..."
+            placeholder="did:ethr:0x... or 0x..."
             value={userDid}
             onChange={(e) => setUserDid(e.target.value)}
           />
@@ -131,11 +223,24 @@ function IssuerDashboard() {
             <option>Driving License</option>
             <option>Aadhaar</option>
             <option>Passport</option>
+            <option>Degree Certificate</option>
+            <option>License</option>
           </select>
         </div>
 
         <div className="form-group">
-          <label>Credential CID</label>
+          <label>Credential Data (JSON or key=value pairs)</label>
+
+          <textarea
+            placeholder='{"degree": "B.Sc", "university": "ABC University"} or degree=B.Sc,university=ABC University'
+            value={credentialData}
+            onChange={(e) => setCredentialData(e.target.value)}
+            style={{ minHeight: "80px", fontFamily: "monospace" }}
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Credential CID (auto-generated or paste)</label>
 
           <input
             type="text"
@@ -154,15 +259,35 @@ function IssuerDashboard() {
           />
         </div>
 
-        <button
-          className="primary-btn"
-          onClick={handleIssue}
-        >
-          Issue Credential
-        </button>
+        <div style={{ display: "flex", gap: "10px", marginBottom: "15px" }}>
+          <button
+            className="primary-btn"
+            onClick={handleGenerateCredential}
+            disabled={uploadingCredential}
+            style={{ flex: 1 }}
+          >
+            {uploadingCredential ? (
+              <>
+                <FaSpinner className="spin" style={{ marginRight: "8px" }} />
+                Generating...
+              </>
+            ) : (
+              "Generate & Upload to IPFS"
+            )}
+          </button>
+
+          <button
+            className="primary-btn"
+            onClick={handleIssue}
+            disabled={uploadingCredential}
+            style={{ flex: 1 }}
+          >
+            Issue Credential
+          </button>
+        </div>
 
         {statusMessage && (
-          <p style={{ marginTop: "18px", color: "#1d4ed8" }}>
+          <p style={{ marginTop: "18px", color: "#1d4ed8", whiteSpace: "pre-wrap" }}>
             {statusMessage}
           </p>
         )}

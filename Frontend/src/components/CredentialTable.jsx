@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { FaEye, FaUpload, FaTrash } from "react-icons/fa";
+import { FaEye, FaUpload, FaTrash, FaSpinner } from "react-icons/fa";
+import { uploadToIPFS, getIPFSGatewayURL } from "../utils/ipfs";
 
 function CredentialTable() {
   const fileInputRef = useRef(null);
@@ -10,30 +11,35 @@ function CredentialTable() {
       status: "Verified",
       date: "12 May 2024",
       file: null,
+      ipfsCid: null,
     },
     {
       document: "PAN Card",
       status: "Verified",
       date: "12 May 2024",
       file: null,
+      ipfsCid: null,
     },
     {
       document: "Degree Certificate",
       status: "Verified",
       date: "12 May 2024",
       file: null,
+      ipfsCid: null,
     },
     {
       document: "Birth Certificate",
       status: "Pending",
       date: "15 May 2024",
       file: null,
+      ipfsCid: null,
     },
     {
       document: "Passport",
       status: "Pending",
       date: "15 May 2024",
       file: null,
+      ipfsCid: null,
     },
   ];
 
@@ -41,6 +47,9 @@ function CredentialTable() {
     const saved = localStorage.getItem("credentials");
     return saved ? JSON.parse(saved) : defaultCredentials;
   });
+
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   useEffect(() => {
     localStorage.setItem("credentials", JSON.stringify(credentials));
@@ -50,7 +59,7 @@ function CredentialTable() {
     fileInputRef.current.click();
   };
 
-  const handleFileUpload = (event) => {
+  const handleFileUpload = async (event) => {
     const file = event.target.files[0];
 
     if (!file) return;
@@ -64,37 +73,71 @@ function CredentialTable() {
       return;
     }
 
-    const reader = new FileReader();
+    try {
+      setUploading(true);
+      setUploadError("");
 
-    reader.onload = () => {
-      const today = new Date().toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
+      // Upload file to IPFS
+      const { cid: ipfsCid, mocked } = await uploadToIPFS(
+        file,
+        `${documentType}-${Date.now()}`
+      );
 
-      const newCredential = {
-        document: documentType,
-        status: "Pending",
-        date: today,
-        file: reader.result,
+      // Read file as base64 for preview
+      const reader = new FileReader();
+      reader.onload = () => {
+        const today = new Date().toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+
+        const newCredential = {
+          document: documentType,
+          status: mocked ? "Pending" : "Uploaded to IPFS",
+          date: today,
+          file: reader.result,
+          ipfsCid: ipfsCid,
+        };
+
+        setCredentials((prev) => [...prev, newCredential]);
+        alert(
+          `Document uploaded to IPFS successfully!\nCID: ${ipfsCid}${
+            mocked ? "\n(Mock - for development only)" : ""
+          }`
+        );
       };
 
-      setCredentials((prev) => [...prev, newCredential]);
-    };
-
-    reader.readAsDataURL(file);
-
-    event.target.value = "";
+      reader.readAsDataURL(file);
+    } catch (error) {
+      console.error("File upload error:", error);
+      setUploadError(
+        error?.message || "Failed to upload document to IPFS"
+      );
+      alert(`Upload failed: ${error?.message}`);
+    } finally {
+      setUploading(false);
+      event.target.value = "";
+    }
   };
 
-  const handleView = (file) => {
-    if (!file) {
+  const handleView = (file, ipfsCid) => {
+    if (!file && !ipfsCid) {
       alert("No file available for this document.");
       return;
     }
 
-    window.open(file, "_blank");
+    // If IPFS CID is available, open from IPFS
+    if (ipfsCid) {
+      const ipfsUrl = getIPFSGatewayURL(ipfsCid);
+      window.open(ipfsUrl, "_blank");
+      return;
+    }
+
+    // Otherwise use local file
+    if (file) {
+      window.open(file, "_blank");
+    }
   };
 
   const handleDelete = (index) => {
@@ -119,9 +162,17 @@ function CredentialTable() {
         <button
           className="upload-btn"
           onClick={handleUploadClick}
+          disabled={uploading}
         >
-          <FaUpload />
-          Upload Credential
+          {uploading ? (
+            <>
+              <FaSpinner className="spin" /> Uploading to IPFS...
+            </>
+          ) : (
+            <>
+              <FaUpload /> Upload Credential
+            </>
+          )}
         </button>
 
         <input
@@ -132,12 +183,27 @@ function CredentialTable() {
         />
       </div>
 
+      {uploadError && (
+        <div
+          style={{
+            backgroundColor: "#fee",
+            color: "#c00",
+            padding: "12px",
+            borderRadius: "4px",
+            marginBottom: "12px",
+          }}
+        >
+          {uploadError}
+        </div>
+      )}
+
       <table className="credential-table">
         <thead>
           <tr>
             <th>Document Type</th>
             <th>Status</th>
             <th>Upload Date</th>
+            <th>IPFS CID</th>
             <th>Action</th>
             <th>Delete</th>
           </tr>
@@ -153,6 +219,8 @@ function CredentialTable() {
                   className={
                     item.status === "Verified"
                       ? "verified"
+                      : item.status.includes("IPFS")
+                      ? "verified"
                       : "pending"
                   }
                 >
@@ -163,10 +231,23 @@ function CredentialTable() {
               <td>{item.date}</td>
 
               <td>
+                <span
+                  style={{
+                    fontSize: "0.85em",
+                    color: "#666",
+                    fontFamily: "monospace",
+                  }}
+                >
+                  {item.ipfsCid ? `${item.ipfsCid.slice(0, 10)}...` : "N/A"}
+                </span>
+              </td>
+
+              <td>
                 <FaEye
                   className="view-icon"
                   style={{ cursor: "pointer" }}
-                  onClick={() => handleView(item.file)}
+                  onClick={() => handleView(item.file, item.ipfsCid)}
+                  title="View document"
                 />
               </td>
 
@@ -178,6 +259,7 @@ function CredentialTable() {
                     color: "#dc3545",
                   }}
                   onClick={() => handleDelete(index)}
+                  title="Delete document"
                 />
               </td>
             </tr>

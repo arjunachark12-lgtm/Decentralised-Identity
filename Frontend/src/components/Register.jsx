@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { connectWallet, getConnectedAccounts, getSigner } from "../utils/metamask";
 import { getIdentityRegistry } from "../utils/contracts";
+import { uploadIdentityDocument } from "../utils/ipfs";
 
 function Register() {
   const navigate = useNavigate();
@@ -16,6 +17,8 @@ function Register() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [uploadingIPFS, setUploadingIPFS] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const loadConnectedWallet = async () => {
@@ -58,6 +61,41 @@ function Register() {
     }
   };
 
+  const handleGenerateIPFSDoc = async () => {
+    if (!fullName || !email) {
+      setError("Please fill in name and email first");
+      return;
+    }
+
+    try {
+      setUploadingIPFS(true);
+      setError("");
+
+      const identityData = {
+        name: fullName,
+        email: email,
+        dateOfBirth: dob,
+        phone: phone,
+        walletAddress: walletAddress,
+      };
+
+      const { cid, mocked } = await uploadIdentityDocument(identityData);
+      setIpfsCid(cid);
+
+      alert(
+        `Identity document created and uploaded to IPFS!\nCID: ${cid}${
+          mocked ? "\n(Mock - for development)" : ""
+        }`
+      );
+    } catch (err) {
+      const errorMsg = err?.message || "Failed to upload identity document";
+      setError(errorMsg);
+      alert(`Error: ${errorMsg}`);
+    } finally {
+      setUploadingIPFS(false);
+    }
+  };
+
   const handleRegister = async () => {
     if (
       !walletAddress ||
@@ -69,17 +107,21 @@ function Register() {
       !password ||
       !confirmPassword
     ) {
+      setError("Please fill all the fields and connect your wallet.");
       alert("Please fill all the fields and connect your wallet.");
       return;
     }
 
     if (password !== confirmPassword) {
+      setError("Passwords do not match.");
       alert("Passwords do not match.");
       return;
     }
 
     try {
       setLoading(true);
+      setError("");
+
       const signer = await getSigner();
       const identityRegistry = getIdentityRegistry(signer);
       const tx = await identityRegistry.registerIdentity(ipfsCid);
@@ -94,10 +136,11 @@ function Register() {
       navigate("/dashboard");
     } catch (error) {
       console.error(error);
-      alert(
+      const errorMsg =
         error?.message ||
-          "Failed to register identity. Ensure your wallet is connected and the CID is valid."
-      );
+        "Failed to register identity. Ensure your wallet is connected and the CID is valid.";
+      setError(errorMsg);
+      alert(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -109,6 +152,20 @@ function Register() {
         <h2>Identity Registration</h2>
         <p>Create your decentralized digital identity</p>
       </div>
+
+      {error && (
+        <div
+          style={{
+            backgroundColor: "#fee",
+            color: "#c00",
+            padding: "12px",
+            borderRadius: "4px",
+            marginBottom: "12px",
+          }}
+        >
+          {error}
+        </div>
+      )}
 
       <div className="grid">
 
@@ -174,10 +231,18 @@ function Register() {
           <label>Identity Document IPFS CID</label>
           <input
             type="text"
-            placeholder="Paste your IPFS CID"
+            placeholder="Will be auto-generated or paste your IPFS CID"
             value={ipfsCid}
             onChange={(e) => setIpfsCid(e.target.value)}
           />
+          <button
+            className="primary-btn"
+            style={{ marginTop: "10px" }}
+            onClick={handleGenerateIPFSDoc}
+            disabled={uploadingIPFS || loading}
+          >
+            {uploadingIPFS ? "Generating Document..." : "Generate & Upload Identity Doc to IPFS"}
+          </button>
         </div>
 
         <div>
@@ -205,8 +270,9 @@ function Register() {
       <button
         className="primary-btn register-btn"
         onClick={handleRegister}
+        disabled={loading || uploadingIPFS}
       >
-        Register Identity
+        {loading ? "Registering..." : "Register Identity"}
       </button>
 
       <p className="bottom-text">
