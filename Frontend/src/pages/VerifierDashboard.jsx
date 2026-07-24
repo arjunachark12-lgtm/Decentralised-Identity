@@ -10,27 +10,47 @@ import {
 
 import WalletCard from "../components/WalletCard";
 import "./dashboard.css";
+import { getContracts, credentialStatusMap } from "../utils/contracts";
 
 function VerifierDashboard() {
-  const [credential, setCredential] = useState("");
+  const [credentialId, setCredentialId] = useState("");
   const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleVerify = () => {
-    if (!credential.trim()) {
-      alert("Please paste a Verifiable Credential.");
+  const handleVerify = async () => {
+    if (!credentialId.trim()) {
+      alert("Please enter a credential ID to verify.");
       return;
     }
 
-    // Dummy verification result
-    setResult({
-      status: "Verified",
-      owner: "Rahul Das",
-      issuer: "ABC University",
-      type: "Student ID",
-      issuedOn: "02 Jun 2026",
-      expires: "02 Jun 2030",
-      did: "did:ethr:0x8A7F...12BC",
-    });
+    try {
+      setLoading(true);
+      const { credentialManager } = await getContracts(false);
+      const credential = await credentialManager.getCredential(credentialId);
+      const isValid = await credentialManager.isCredentialValid(credentialId);
+
+      setResult({
+        status: isValid ? "Verified" : "Revoked/Invalid",
+        owner: credential.subject,
+        issuer: credential.issuer,
+        type: credential.schemaHash,
+        issuedOn: new Date(Number(credential.issuedAt) * 1000).toLocaleDateString(),
+        expires: credential.expiresAt
+          ? new Date(Number(credential.expiresAt) * 1000).toLocaleDateString()
+          : "Never",
+        did: `did:ethr:${credential.subject.toLowerCase()}`,
+        valid: isValid,
+        contractStatus: credentialStatusMap[Number(credential.status)] || "Unknown",
+      });
+    } catch (error) {
+      console.error(error);
+      alert(
+        error?.message ||
+          "Failed to verify credential. Make sure the ID is a valid bytes32 hash."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -84,27 +104,21 @@ function VerifierDashboard() {
         </div>
 
         <div className="form-group">
-          <label>Paste Verifiable Credential (JSON)</label>
-
-          <textarea
-            rows="10"
-            placeholder={`{
-  "@context": [...],
-  "type": ["VerifiableCredential"],
-  "credentialSubject": {
-    ...
-  }
-}`}
-            value={credential}
-            onChange={(e) => setCredential(e.target.value)}
+          <label>Credential ID</label>
+          <input
+            type="text"
+            placeholder="Enter credential bytes32 ID"
+            value={credentialId}
+            onChange={(e) => setCredentialId(e.target.value)}
           />
         </div>
 
         <button
           className="primary-btn"
           onClick={handleVerify}
+          disabled={loading}
         >
-          Verify Credential
+          {loading ? "Verifying..." : "Verify Credential"}
         </button>
 
       </div>

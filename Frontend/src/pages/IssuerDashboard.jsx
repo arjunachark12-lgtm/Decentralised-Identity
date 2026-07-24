@@ -9,19 +9,55 @@ import {
 
 import WalletCard from "../components/WalletCard";
 import "./dashboard.css";
+import { getContracts, schemaHashFromText, parseDidSubject, normalizeAddress } from "../utils/contracts";
 
 function IssuerDashboard() {
   const [userDid, setUserDid] = useState("");
   const [credentialType, setCredentialType] = useState("Student ID");
-  const [credentialData, setCredentialData] = useState("");
+  const [credentialCid, setCredentialCid] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
 
-  const handleIssue = () => {
-    if (!userDid.trim() || !credentialData.trim()) {
-      alert("Please fill all the fields.");
+  const handleIssue = async () => {
+    if (!userDid.trim() || !credentialCid.trim()) {
+      alert("Please fill all required fields.");
       return;
     }
 
-    alert("Credential Issued Successfully!");
+    const subjectAddress = parseDidSubject(userDid);
+    const normalizedSubject = normalizeAddress(subjectAddress);
+
+    if (!normalizedSubject) {
+      alert("Please enter a valid Ethereum address or did:ethr DID.");
+      return;
+    }
+
+    try {
+      setStatusMessage("Issuing credential on-chain...");
+      const { credentialManager } = await getContracts(true);
+      const schemaHash = schemaHashFromText(credentialType);
+      const expiresTimestamp = expiresAt
+        ? Math.floor(new Date(expiresAt).getTime() / 1000)
+        : 0;
+
+      const tx = await credentialManager.issueCredential(
+        normalizedSubject,
+        schemaHash,
+        credentialCid,
+        expiresTimestamp
+      );
+
+      const receipt = await tx.wait();
+      setStatusMessage(
+        `Credential issued successfully. Transaction hash: ${receipt.transactionHash}`
+      );
+    } catch (error) {
+      console.error(error);
+      setStatusMessage(
+        error?.message ||
+          "Failed to issue credential. Make sure your wallet has issuer permissions and the subject DID is active."
+      );
+    }
   };
 
   return (
@@ -99,17 +135,22 @@ function IssuerDashboard() {
         </div>
 
         <div className="form-group">
-          <label>Credential Data (JSON)</label>
+          <label>Credential CID</label>
 
-          <textarea
-            rows="8"
-            placeholder={`{
-  "name":"Rahul Das",
-  "roll":"2025001",
-  "department":"Computer Science"
-}`}
-            value={credentialData}
-            onChange={(e) => setCredentialData(e.target.value)}
+          <input
+            type="text"
+            placeholder="IPFS CID of the credential"
+            value={credentialCid}
+            onChange={(e) => setCredentialCid(e.target.value)}
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Expires At</label>
+          <input
+            type="date"
+            value={expiresAt}
+            onChange={(e) => setExpiresAt(e.target.value)}
           />
         </div>
 
@@ -119,6 +160,12 @@ function IssuerDashboard() {
         >
           Issue Credential
         </button>
+
+        {statusMessage && (
+          <p style={{ marginTop: "18px", color: "#1d4ed8" }}>
+            {statusMessage}
+          </p>
+        )}
       </div>
 
       {/* Recent Credentials */}

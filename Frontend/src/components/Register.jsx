@@ -1,30 +1,75 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { connectWallet, getConnectedAccounts, getSigner } from "../utils/metamask";
+import { getIdentityRegistry } from "../utils/contracts";
 
 function Register() {
   const navigate = useNavigate();
 
+  const [walletAddress, setWalletAddress] = useState("");
   const [fullName, setFullName] = useState("");
-  const [address, setAddress] = useState("");
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [photo, setPhoto] = useState(null);
+  const [ipfsCid, setIpfsCid] = useState("");
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = () => {
+  useEffect(() => {
+    const loadConnectedWallet = async () => {
+      if (!window.ethereum) return;
+
+      try {
+        const accounts = await getConnectedAccounts();
+        if (accounts.length > 0) {
+          setWalletAddress(accounts[0]);
+        }
+      } catch (error) {
+        console.error("Failed to load connected wallet:", error);
+      }
+    };
+
+    const handleAccountsChanged = (accounts) => {
+      if (accounts.length > 0) {
+        setWalletAddress(accounts[0]);
+      } else {
+        setWalletAddress("");
+      }
+    };
+
+    loadConnectedWallet();
+    if (window.ethereum) {
+      window.ethereum.on("accountsChanged", handleAccountsChanged);
+    }
+
+    return () => {
+      if (window.ethereum) {
+        window.ethereum.removeListener("accountsChanged", handleAccountsChanged);
+      }
+    };
+  }, []);
+
+  const handleConnectWallet = async () => {
+    const account = await connectWallet();
+    if (account) {
+      setWalletAddress(account);
+    }
+  };
+
+  const handleRegister = async () => {
     if (
+      !walletAddress ||
       !fullName ||
-      !address ||
       !dob ||
       !email ||
       !phone ||
+      !ipfsCid ||
       !password ||
       !confirmPassword
     ) {
-      alert("Please fill all the fields.");
+      alert("Please fill all the fields and connect your wallet.");
       return;
     }
 
@@ -33,20 +78,29 @@ function Register() {
       return;
     }
 
-    const user = {
-      fullName,
-      address,
-      dob,
-      email,
-      phone,
-      password,
-    };
+    try {
+      setLoading(true);
+      const signer = await getSigner();
+      const identityRegistry = getIdentityRegistry(signer);
+      const tx = await identityRegistry.registerIdentity(ipfsCid);
+      await tx.wait();
 
-    localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ fullName, walletAddress, dob, email, phone })
+      );
 
-    alert("Registration Successful!");
-
-    navigate("/");
+      alert("Identity registered on-chain successfully!");
+      navigate("/dashboard");
+    } catch (error) {
+      console.error(error);
+      alert(
+        error?.message ||
+          "Failed to register identity. Ensure your wallet is connected and the CID is valid."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -69,13 +123,22 @@ function Register() {
         </div>
 
         <div>
-          <label>Address</label>
+          <label>Wallet Address</label>
           <input
             type="text"
-            placeholder="Enter your address"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            placeholder="Connect wallet to populate"
+            value={walletAddress}
+            readOnly
           />
+          {!walletAddress && (
+            <button
+              className="primary-btn"
+              style={{ marginTop: "10px" }}
+              onClick={handleConnectWallet}
+            >
+              Connect MetaMask
+            </button>
+          )}
         </div>
 
         <div>
@@ -108,10 +171,12 @@ function Register() {
         </div>
 
         <div>
-          <label>Upload Photo</label>
+          <label>Identity Document IPFS CID</label>
           <input
-            type="file"
-            onChange={(e) => setPhoto(e.target.files[0])}
+            type="text"
+            placeholder="Paste your IPFS CID"
+            value={ipfsCid}
+            onChange={(e) => setIpfsCid(e.target.value)}
           />
         </div>
 
