@@ -6,9 +6,11 @@ import {
   FaClock,
   FaSearch,
   FaClipboardCheck,
+  FaPaperPlane,
 } from "react-icons/fa";
 
 import WalletCard from "../components/WalletCard";
+import VerifierRequestsTable from "../components/VerifierRequestsTable";
 import "./dashboard.css";
 import { getContracts, credentialStatusMap } from "../utils/contracts";
 
@@ -16,6 +18,7 @@ function VerifierDashboard() {
   const [credentialId, setCredentialId] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("requests"); // "requests" or "verify"
 
   const handleVerify = async () => {
     if (!credentialId.trim()) {
@@ -74,8 +77,63 @@ function VerifierDashboard() {
       {/* Wallet Connection */}
       <WalletCard role="Verifier" />
 
-      {/* Statistics */}
-      <div className="stats-grid">
+      {/* Tab Navigation */}
+      <div
+        style={{
+          display: "flex",
+          gap: "10px",
+          marginTop: "20px",
+          borderBottom: "2px solid #e5e7eb",
+          paddingBottom: "10px",
+        }}
+      >
+        <button
+          onClick={() => setActiveTab("requests")}
+          style={{
+            padding: "10px 20px",
+            background: activeTab === "requests" ? "#2563eb" : "transparent",
+            color: activeTab === "requests" ? "white" : "#666",
+            border: "none",
+            borderRadius: "6px 6px 0 0",
+            cursor: "pointer",
+            fontWeight: activeTab === "requests" ? "600" : "500",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <FaPaperPlane /> Verification Requests
+        </button>
+        <button
+          onClick={() => setActiveTab("verify")}
+          style={{
+            padding: "10px 20px",
+            background: activeTab === "verify" ? "#2563eb" : "transparent",
+            color: activeTab === "verify" ? "white" : "#666",
+            border: "none",
+            borderRadius: "6px 6px 0 0",
+            cursor: "pointer",
+            fontWeight: activeTab === "verify" ? "600" : "500",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <FaSearch /> Verify Credentials
+        </button>
+      </div>
+
+      {/* Content based on active tab */}
+      {activeTab === "requests" && (
+        <div style={{ marginTop: "20px" }}>
+          <VerifierRequestsTable />
+        </div>
+      )}
+
+      {activeTab === "verify" && (
+        <div style={{ marginTop: "20px" }}>
+          {/* Statistics */}
+          <div className="stats-grid">
         <div className="stat-card">
           <FaCheckCircle className="stat-icon green" />
           <h2>214</h2>
@@ -240,6 +298,9 @@ function VerifierDashboard() {
         </table>
 
       </div>
+
+         </div>
+      )}
 
     </div>
   );
