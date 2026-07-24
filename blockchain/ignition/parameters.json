@@ -1,0 +1,6 @@
+{
+  "_comment": "Optional override file. Only use this when you need a non-deployer initialAdmin (e.g. a multisig). For standard deployments the module defaults to the deployer wallet automatically — no override needed.",
+  "IdentitySystemModule": {
+    "initialAdmin": "0x0000000000000000000000000000000000000000"
+  }
+}

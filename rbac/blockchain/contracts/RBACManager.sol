@@ -4,29 +4,53 @@ pragma solidity ^0.8.28;
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {IRBACManager} from "./interfaces/IRBACManager.sol";
 
+/// @title  RBACManager
+/// @notice Central Role-Based Access Control for the Decentralised Identity System.
+///         Manages all on-chain roles: Admin, Issuer, Verifier, Registry Manager,
+///         Credential Admin, DID Admin.
+///
+/// @dev    Integrates with:
+///         - IdentityRegistry (REGISTRY_MANAGER_ROLE for suspend/reactivate/revoke)
+///         - CredentialManager (ISSUER_ROLE for issuing, CREDENTIAL_ADMIN_ROLE for revoking)
+///         - DIDRegistry (DID_ADMIN_ROLE for deactivating DIDs)
+///         - ZKPVerifier (VERIFIER_ROLE for verifying proofs)
+///
+/// @custom:version 1.0
 contract RBACManager is IRBACManager, AccessControl {
-    bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
-    bytes32 public constant VERIFIER_ROLE = keccak256("VERIFIER_ROLE");
+
+    // =========================================================================
+    //  ROLE DEFINITIONS
+    // =========================================================================
+    bytes32 public constant ISSUER_ROLE           = keccak256("ISSUER_ROLE");
+    bytes32 public constant VERIFIER_ROLE         = keccak256("VERIFIER_ROLE");
     bytes32 public constant REGISTRY_MANAGER_ROLE = keccak256("REGISTRY_MANAGER_ROLE");
     bytes32 public constant CREDENTIAL_ADMIN_ROLE = keccak256("CREDENTIAL_ADMIN_ROLE");
-    bytes32 public constant DID_ADMIN_ROLE = keccak256("DID_ADMIN_ROLE");
+    bytes32 public constant DID_ADMIN_ROLE        = keccak256("DID_ADMIN_ROLE");
 
+    // =========================================================================
+    //  STATE
+    // =========================================================================
     mapping(address => bytes32[]) private _accountRoles;
     mapping(address => mapping(bytes32 => uint256)) private _accountRoleIndex;
 
+    // =========================================================================
+    //  EVENTS
+    // =========================================================================
+    event RoleGranted(bytes32 indexed role, address indexed account, address indexed grantedBy);
+    event RoleRevoked(bytes32 indexed role, address indexed account, address indexed revokedBy);
+
+    // =========================================================================
+    //  CONSTRUCTOR
+    // =========================================================================
+    /// @param initialAdmin Address that receives DEFAULT_ADMIN_ROLE on deploy
     constructor(address initialAdmin) {
         if (initialAdmin == address(0)) revert ZeroAddress();
         _grantRole(DEFAULT_ADMIN_ROLE, initialAdmin);
     }
 
-    modifier onlyRoleAdmin(bytes32 role) {
-        bytes32 adminRole = getRoleAdmin(role);
-        if (!hasRole(adminRole, msg.sender)) {
-            revert UnauthorizedRoleAssignment(msg.sender, role);
-        }
-        _;
-    }
-
+    // =========================================================================
+    //  INTERNAL — Role tracking overrides
+    // =========================================================================
     function _grantRole(bytes32 role, address account) internal override {
         if (_accountRoleIndex[account][role] == 0) {
             _accountRoles[account].push(role);
@@ -51,6 +75,9 @@ contract RBACManager is IRBACManager, AccessControl {
         super._revokeRole(role, account);
     }
 
+    // =========================================================================
+    //  EXTERNAL — VIEW
+    // =========================================================================
     function isAdmin(address account) external view returns (bool) {
         return hasRole(DEFAULT_ADMIN_ROLE, account);
     }
@@ -59,12 +86,15 @@ contract RBACManager is IRBACManager, AccessControl {
         return _accountRoles[account];
     }
 
+    // =========================================================================
+    //  PUBLIC — STATE CHANGING
+    // =========================================================================
     function grantRole(bytes32 role, address account)
         public
         override
         onlyRole(getRoleAdmin(role))
     {
-        if (hasRole(role, account)) revert RoleNotHeld(account, role);
+        if (hasRole(role, account)) revert RoleAlreadyHeld(account, role);
         _grantRole(role, account);
         emit RoleGranted(role, account, msg.sender);
     }
