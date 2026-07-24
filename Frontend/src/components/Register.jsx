@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { connectWallet, getAccountRoles, grantRole } from "../utils/blockchain";
 
 function Register() {
   const navigate = useNavigate();
@@ -10,43 +11,72 @@ function Register() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [photo, setPhoto] = useState(null);
-
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState("user");
+  const [walletAddress, setWalletAddress] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleRegister = () => {
-    if (
-      !fullName ||
-      !address ||
-      !dob ||
-      !email ||
-      !phone ||
-      !password ||
-      !confirmPassword
-    ) {
+  const handleConnect = async () => {
+    const addr = await connectWallet();
+    if (addr) {
+      setWalletAddress(addr);
+      // Check if already registered
+      const roles = await getAccountRoles(addr).catch(() => []);
+      if (roles.length > 0) {
+        alert("Wallet already has a registered role! Redirecting to login.");
+        navigate("/");
+      }
+    }
+  };
+
+  const handleRegister = async () => {
+    if (!walletAddress) {
+      alert("Please connect your MetaMask wallet first.");
+      return;
+    }
+    if (!fullName || !address || !dob || !email || !phone || !password || !confirmPassword) {
       alert("Please fill all the fields.");
       return;
     }
-
     if (password !== confirmPassword) {
       alert("Passwords do not match.");
       return;
     }
+    if (password.length < 6) {
+      alert("Password must be at least 6 characters.");
+      return;
+    }
 
-    const user = {
-      fullName,
-      address,
-      dob,
-      email,
-      phone,
-      password,
-    };
+    setIsSubmitting(true);
+    try {
+      // Save user profile to localStorage (off-chain)
+      const user = {
+        fullName,
+        address,
+        dob,
+        email,
+        phone,
+        password,
+        role,
+        walletAddress,
+      };
+      localStorage.setItem("user", JSON.stringify(user));
 
-    localStorage.setItem("user", JSON.stringify(user));
+      // Grant role on-chain via RBACManager contract
+      // Note: The admin (deployer) must have already set up the RBACManager
+      // This assumes the registering user is calling grantRole
+      // In production, this would be called by an admin or a registration contract
+      await grantRole(role, walletAddress);
 
-    alert("Registration Successful!");
-
-    navigate("/");
+      alert(`Registration Successful! You are registered as ${role}.`);
+      navigate("/");
+    } catch (err) {
+      console.error("Registration error:", err);
+      alert(`Registration failed: ${err.message || "Unknown error"}`);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -56,8 +86,24 @@ function Register() {
         <p>Create your decentralized digital identity</p>
       </div>
 
-      <div className="grid">
+      {/* Wallet Connection */}
+      <div style={{ marginBottom: "20px", textAlign: "center" }}>
+        {!walletAddress ? (
+          <button
+            className="primary-btn"
+            onClick={handleConnect}
+            style={{ width: "100%" }}
+          >
+            🦊 Connect MetaMask First
+          </button>
+        ) : (
+          <p style={{ color: "#81c784", fontSize: "0.9rem" }}>
+            ✅ Wallet Connected: {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
+          </p>
+        )}
+      </div>
 
+      <div className="grid">
         <div>
           <label>Full Name</label>
           <input
@@ -135,18 +181,41 @@ function Register() {
           />
         </div>
 
+        {/* Role Selection */}
+        <div style={{ gridColumn: "span 2" }}>
+          <label>Select Your Role</label>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            style={{
+              width: "100%",
+              padding: "12px",
+              borderRadius: "8px",
+              border: "1px solid rgba(255,255,255,0.12)",
+              background: "rgba(255,255,255,0.08)",
+              color: "#e0e0e0",
+              fontSize: "0.95rem",
+              outline: "none",
+            }}
+          >
+            <option value="user">👤 User</option>
+            <option value="issuer">🏛️ Issuer</option>
+            <option value="verifier">✅ Verifier</option>
+            <option value="admin">⚙️ Admin</option>
+          </select>
+        </div>
       </div>
 
       <button
         className="primary-btn register-btn"
         onClick={handleRegister}
+        disabled={isSubmitting || !walletAddress}
       >
-        Register Identity
+        {isSubmitting ? "Registering on blockchain..." : "Register Identity"}
       </button>
 
       <p className="bottom-text">
-        Already have an account?{" "}
-        <Link to="/">Login</Link>
+        Already have an account? <Link to="/">Login</Link>
       </p>
     </div>
   );
