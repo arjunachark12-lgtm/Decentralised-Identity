@@ -33,10 +33,16 @@ The blockchain layer consists of three primary smart contracts:
 - Controller management
 - DID resolution
 
-### CredentialManager.sol
+### 3. CredentialManager.sol
 - Credential issuance
 - Credential revocation
 - Credential verification
+
+### 4. Validation Layer (V1.1)
+The ZK gateway, completely decoupled into three responsibilities:
+- **`SchemaRegistry`**: A central directory for document schemas (e.g. `VoterIDCard`, `Passport`).
+- **`TrustedIssuerRegistry`**: Maps specific issuers (e.g. Election Commission) to the schemas they can issue.
+- **`CredentialVerifier`**: The gatekeeper. It takes a Groth16 `Proof` struct, binds it to the on-chain credential via `proof.publicSignals[0] == credentialHash`, checks all registries, and safely wraps the future `snarkjs` verifier.
 - Credential metadata management
 
 ---
@@ -118,7 +124,7 @@ ETHERSCAN_API_KEY=
 # Pinata / IPFS (required for IPFS scripts)
 PINATA_JWT=
 PINATA_GATEWAY_URL=
-USE_PINATA=true
+USE_PINATA=
 ```
 
 > Never commit your `.env` file or private keys.

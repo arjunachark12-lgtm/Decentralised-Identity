@@ -16,7 +16,7 @@ import { network } from "hardhat";
 
 const { ethers } = await network.connect("sepolia", "l1");
 
-const CREDENTIAL_MANAGER_ADDRESS = "0x6d1aE0A4Aa694B7315AA531B6f647c5E9cCb379F";
+import { CREDENTIAL_MANAGER_ADDRESS } from "../config/deployedAddresses.js";
 
 const CREDENTIAL_MANAGER_ABI = [
   "function ISSUER_ROLE() external view returns (bytes32)",

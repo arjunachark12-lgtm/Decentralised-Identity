@@ -1,41 +1,10 @@
-/**
- * @file   config/deployedAddresses.ts
- * @notice Single source of truth for all deployed Sepolia contract addresses.
- *
- * These addresses are read from the Hardhat Ignition deployment artifact at:
- *   ignition/deployments/chain-11155111/deployed_addresses.json
- *
- * They are reproduced here as TypeScript exports so scripts can import them
- * without parsing JSON files at runtime, and teammates get IntelliSense on
- * the address names.
- *
- * ⚠️  If you redeploy any contract, update both this file AND the Ignition
- *     artifact (which is updated automatically by `ignition deploy`).
- *
- * Chain: Ethereum Sepolia (chainId 11155111)
- * Module: IdentitySystemModule
- */
-
-// ──────────────────────────────────────────────────────────────────────────────
-//  Sepolia Deployed Addresses
-//  Source: ignition/deployments/chain-11155111/deployed_addresses.json
-// ──────────────────────────────────────────────────────────────────────────────
-
-export const IDENTITY_REGISTRY_ADDRESS =
-  "0x30b1600e530079C0A4842EedA9113C78c214AA42";
-
-export const DID_REGISTRY_ADDRESS =
-  "0xCCC321342895B15c3781DE3f22811722A6058A91";
-
-export const CREDENTIAL_MANAGER_ADDRESS =
-  "0x6d1aE0A4Aa694B7315AA531B6f647c5E9cCb379F";
-
-// ──────────────────────────────────────────────────────────────────────────────
-//  Convenience object — useful for iteration or logging
-// ──────────────────────────────────────────────────────────────────────────────
-
 export const DEPLOYED_ADDRESSES = {
-  IdentityRegistry:  IDENTITY_REGISTRY_ADDRESS,
-  DIDRegistry:       DID_REGISTRY_ADDRESS,
-  CredentialManager: CREDENTIAL_MANAGER_ADDRESS,
-} as const;
+  identityRegistry: "0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE",
+  didRegistry: "0x68B1D87F95878fE05B998F19b66F4baba5De1aed",
+  credentialManager: "0x3Aa5ebB10DC797CAC828524e59A333d0A371443c",
+  schemaRegistry: "0xc6e7DF5E7b4f2A278906862b61205850344D4e7d",
+  trustedIssuerRegistry: "0x59b670e9fA9D0A427751Af201D676719a970857b",
+  groth16Verifier: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1",
+  nullifierRegistry: "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
+  credentialVerifier: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f"
+};

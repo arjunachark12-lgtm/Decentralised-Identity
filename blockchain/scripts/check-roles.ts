@@ -18,10 +18,11 @@ import { network } from "hardhat";
 
 const { ethers } = await network.connect("sepolia", "l1");
 
-// ── Addresses from config/deployedAddresses.ts (inlined to keep script standalone) ──
-const IDENTITY_REGISTRY_ADDRESS  = "0x30b1600e530079C0A4842EedA9113C78c214AA42";
-const DID_REGISTRY_ADDRESS       = "0xCCC321342895B15c3781DE3f22811722A6058A91";
-const CREDENTIAL_MANAGER_ADDRESS = "0x6d1aE0A4Aa694B7315AA531B6f647c5E9cCb379F";
+import {
+  IDENTITY_REGISTRY_ADDRESS,
+  DID_REGISTRY_ADDRESS,
+  CREDENTIAL_MANAGER_ADDRESS,
+} from "../config/deployedAddresses.js";
 
 const IDENTITY_REGISTRY_ABI = [
   "function isActive(address) external view returns (bool)",
