@@ -11,6 +11,12 @@ export default function VerifierHistoryPage() {
   const { address, isConnected } = useAccount();
   const [verifications, setVerifications] = React.useState<VerificationRecord[]>([]);
 
+  const maskValue = (value: string | number, start = 6, end = 4) => {
+    const str = value.toString();
+    if (str.length <= start + end) return str;
+    return `${str.substring(0, start)}...${str.substring(str.length - end)}`;
+  };
+
   React.useEffect(() => {
     const fetchHistory = async () => {
       if (address) {
@@ -45,6 +51,7 @@ export default function VerifierHistoryPage() {
               A cryptographic record of successful verifications, securely anchored with transaction and block data.
             </CardDescription>
           </CardHeader>
+
           <CardContent>
             {verifications.length === 0 ? (
               <div className="min-h-[250px] flex flex-col items-center justify-center p-10 bg-gray-50 border border-dashed border-gray-200 rounded-xl">
@@ -66,22 +73,24 @@ export default function VerifierHistoryPage() {
                       
                       <div className="space-y-1">
                         <h4 className="text-sm font-semibold text-gray-900">Valid ZK Proof</h4>
+
                         <p className="text-sm text-gray-500">
                           Credential ID: <span className="font-mono text-xs bg-gray-200/60 px-1.5 py-0.5 rounded text-gray-700">
-                            {record.credentialId}
+                            {maskValue(record.credentialId)}
                           </span>
                         </p>
                         
                         <div className="flex flex-wrap items-center gap-4 pt-1">
                           {record.blockNumber && (
                             <div className="flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-100/50 px-2 py-1 rounded-md border border-emerald-200/50">
-                              <Box className="w-3.5 h-3.5" /> Block {record.blockNumber}
+                              <Box className="w-3.5 h-3.5" /> Block {maskValue(record.blockNumber)}
                             </div>
                           )}
+
                           {record.txHash && (
                             <div className="flex items-center gap-1.5 text-xs text-gray-600">
                               <Hash className="w-3.5 h-3.5" /> 
-                              {record.txHash.substring(0, 10)}...{record.txHash.substring(record.txHash.length - 8)}
+                              {maskValue(record.txHash, 10, 8)}
                               <a href="#" className="hover:text-blue-600 ml-1" title="View on block explorer">
                                 <ExternalLink className="w-3 h-3 inline" />
                               </a>

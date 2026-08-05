@@ -142,9 +142,9 @@ export default function AdminPage() {
         <Card className="bg-white border border-gray-200 shadow-sm border-l-4 border-l-green-600">
           <CardHeader>
             <CardTitle className="text-green-700 flex items-center gap-2">
-              <Award className="h-5 w-5" /> Issue Credential
+              <Award className="h-5 w-5" /> Issue Certificate
             </CardTitle>
-            <CardDescription className="text-gray-500">Mint a new verifiable credential to a subject.</CardDescription>
+            <CardDescription className="text-gray-500">Mint a new verifiable certificate to a subject.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">

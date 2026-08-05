@@ -53,13 +53,31 @@ export default function LandingPage() {
           </motion.p>
           
           <motion.div variants={itemVariants} className="flex gap-4 mt-8">
+            <Link href="/login">
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-12 px-8 rounded-full border-green-700 text-green-700 hover:bg-green-50 font-medium text-base"
+              >
+                Login
+              </Button>
+            </Link>
+
             <Link href="/portals">
-              <Button size="lg" className="h-12 px-8 bg-green-700 text-white hover:bg-green-800 font-medium text-base rounded-full shadow-lg shadow-green-700/20 transition-all cursor-pointer">
+              <Button
+                size="lg"
+                className="h-12 px-8 bg-green-700 text-white hover:bg-green-800 font-medium text-base rounded-full shadow-lg shadow-green-700/20 transition-all cursor-pointer"
+              >
                 Launch App <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
+
             <Link href="https://github.com" target="_blank" rel="noreferrer">
-              <Button size="lg" variant="outline" className="h-12 px-8 rounded-full border-gray-300 bg-white hover:bg-gray-50 font-medium text-base text-gray-700 transition-all cursor-pointer">
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-12 px-8 rounded-full border-gray-300 bg-white hover:bg-gray-50 font-medium text-base text-gray-700 transition-all cursor-pointer"
+              >
                 <Code className="mr-2 h-4 w-4" /> Source Code
               </Button>
             </Link>

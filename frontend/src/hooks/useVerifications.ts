@@ -23,7 +23,14 @@ export function useVerifications(address: string | undefined) {
         );
         
         const filter = contract.filters.ProofVerified(null, address);
-        const logs = await contract.queryFilter(filter, -2000, "latest");
+        const latestBlock = await contract.runner!.provider!.getBlockNumber();
+        const fromBlock = Math.max(0, latestBlock - 2000);
+
+        const logs = await contract.queryFilter(
+          filter,
+          fromBlock,
+          latestBlock
+        );
         return logs.length;
       }, 60000); // 60s cache for historical logs
       
